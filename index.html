@@ -63,10 +63,9 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:p
 .page>div,.page>form{max-width:520px;min-height:100%;margin:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;align-content:center}
 .card{background:var(--paper);border-radius:24px;padding:18px;display:grid;gap:12px}
 #avs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-#avs button{padding:8px 8px 0;aspect-ratio:1;overflow:hidden;border:5px solid transparent;border-radius:20px}#avs button.on{border-color:var(--ink)}
+#avs button{position:relative;padding:0;aspect-ratio:1;overflow:hidden;border:5px solid transparent;border-radius:20px}#avs .face{position:absolute;inset:7% 7% 0;width:86%;height:93%}#avs button.on{border-color:var(--ink)}
 input{font:700 18px/1.2 Rubik,system-ui,sans-serif;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:16px;padding:13px 16px;width:100%;-webkit-user-select:text;user-select:text}
 input:focus-visible{outline:3px solid #2f7dea;outline-offset:2px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two button{font-size:15px;padding:10px}
 .hd{display:flex;gap:10px;align-items:center;justify-content:space-between}.hd h2{color:var(--ink)}.hd button{min-height:46px;padding:10px 16px}
 #lT{font-weight:700}
 .house{filter:none}.house .roof{display:block;width:100%;height:42px;stroke:none}
@@ -74,7 +73,7 @@ input:focus-visible{outline:3px solid #2f7dea;outline-offset:2px}
 #rooms i{display:block;aspect-ratio:1;border:4px solid #fff;border-radius:14px 14px 4px 4px;background:#5a3f86;padding:7px 5px 0;overflow:hidden}
 #rooms b{display:block;font-size:14px;line-height:1.25;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rooms small{display:block;font-size:13px;line-height:1.2;min-height:16px}
 #games{display:grid;gap:8px}#games button{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;text-align:left;background:#fff;border:4px solid transparent;font-weight:500;font-size:14px;line-height:1.3;padding:8px 12px}
-#games button.on{border-color:var(--red)}#games b{display:block;font-size:18px}#games svg{width:52px;height:52px;stroke:none}
+#games button.on{border-color:var(--red)}#games b{display:block;font-size:18px}#games small{font-size:13px;font-weight:700;color:var(--red)}#games small:not([hidden]){display:block}#games button:disabled{opacity:.7}#games svg{width:52px;height:52px;stroke:none}
 #go{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 0 0 6px var(--paper)}#go:disabled{opacity:1;background:#e2d3bd!important;color:var(--ink)}
 #eL{list-style:none;margin:0;padding:0;display:grid;gap:6px}#eL li{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:5px 12px 5px 5px}
 #eL i{width:42px;height:42px;border-radius:11px;padding:4px 4px 0;overflow:hidden}#eL b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#eL span{font-size:15px}#eL em{font-style:normal;font-weight:900;font-size:20px;min-width:26px;text-align:right}
@@ -125,15 +124,12 @@ dt{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;col
       <input id="nick" maxlength="14" autocomplete="off" aria-label="Ваше имя">
       <button class="main" id="enter">Создать комнату</button>
     </div>
-    <div class="card">
-      <p>Можно построить башню и без комнаты:</p>
-      <div class="two"><button type="button" id="bLoc">Вдвоём на одном экране</button><button type="button" id="bBot">Против бота</button></div>
-    </div>
+    <div class="card"><button type="button" id="bSolo">Играть одному</button></div>
   </form>
 </section>
 <section class="page" id="lobby" hidden>
   <div>
-    <div class="hd"><h2>Комната</h2><button id="out">Выйти</button></div>
+    <div class="hd"><h2 id="lH">Комната</h2><button id="out">Выйти</button></div>
     <div class="house"><svg class="roof" viewBox="0 0 300 42" preserveAspectRatio="none" aria-hidden="true"><path d="M0 42 34 4h232l34 38z" fill="#7a53d9"/><path d="M0 42h300l-6-7H6z" fill="#5f3bbd"/></svg><div id="rooms"></div></div>
     <div class="card">
       <p id="lT" role="status"></p>

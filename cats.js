@@ -31,6 +31,7 @@ function frame(now){
   if(t>=0&&!over){
     for(const o of ev){if(!o.on&&t>=o.q&&t<o.e){o.on=true;open[o.w]=o;const b=W[o.w];b.className='wd up';b.children[0].innerHTML=ART[o.k];b.children[1].textContent=''}
       if(o.on&&!o.off&&t>=o.e){o.off=true;if(open[o.w]===o){open[o.w]=null;W[o.w].className='wd'}}}
+    if(ctx.mode==='bot')for(const o of ev)if(o.bot&&t>=o.bot){o.bot=0;const v=[...oth.values()][0];v.s=Math.max(0,v.s+PTS[o.k]);others()}
     if(t-sent>1.5)push();
     if(t>=LEN){over=true;open=[];W.forEach(b=>b.className='wd');push()}
   }
@@ -43,7 +44,9 @@ function frame(now){
 Games.cats={
   name:'Коты в окнах',min:1,text:'Ловите котов, пока они не спрятались. 30 секунд.',
   rules:'<p>Нажимайте на котов, которые выглядывают из окон. Кот даёт 1 очко, кот в короне 3 очка, а кактус отнимает 2. У всех игроков коты появляются одинаково.</p>',
-  start(c){ctx=c;ev=plan(c.seed);oth=new Map();open=[];score=0;over=sum=false;shownT=-1;t=-3;sent=0;
+  start(c){ctx=c;ev=plan(c.seed);oth=new Map();
+    if(c.mode==='bot'){const b=c.players.find(p=>p.id!==c.me);oth.set(b.id,{s:0,d:1});for(const o of ev)if(PTS[o.k]>0?Math.random()<.68:Math.random()<.08)o.bot=o.q+.35+Math.random()*.4}
+    open=[];score=0;over=sum=false;shownT=-1;t=-3;sent=0;
     const o=c.saved;if(o&&Number.isInteger(o.s)&&o.e>0){score=o.s;t=o.e;sent=t}
     W.forEach(b=>b.className='wd');$('cS').textContent=score;root.hidden=false;others();last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame)},
   stop(){ctx=null;cancelAnimationFrame(raf);root.hidden=true},
