@@ -30,6 +30,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-
 svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #mg button{position:fixed;background:none;padding:0;min-height:0;border-radius:10px;touch-action:none}#mg button:disabled{opacity:1}
 #tp{position:fixed;width:48px;height:48px;min-height:0;padding:7px;background:none}#tp img{width:100%;height:100%;display:block;border-radius:5px}
+#trot{position:fixed;padding:0;min-height:0;border-radius:12px;background:#3a1658;border:4px solid #e8a33a;box-shadow:0 0 0 3px #1c0b30;touch-action:none}#trot:active{background:#5a2a85}#trot svg{width:66%;height:66%;fill:none;stroke:#ffe9a8;stroke-width:3;stroke-linecap:square;display:block;margin:auto}
 #tower,#tower button,#tpop,#note{font-family:"Pixelify Sans",Rubik,sans-serif}
 .mr{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center}.mr img{width:52px;height:46px;border-radius:8px}
 .pop{position:fixed;top:34%;pointer-events:none;left:0;right:0;text-align:center;font-weight:900;font-size:34px;line-height:1.05;color:#fff;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;opacity:0}
@@ -65,9 +66,10 @@ input:focus-visible{outline:3px solid #2f7dea;outline-offset:2px}
 #eL{list-style:none;margin:0;padding:0;display:grid;gap:6px}#eL li{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:5px 12px 5px 5px}
 #eL i{width:42px;height:42px;border-radius:11px;padding:4px 4px 0;overflow:hidden}#eL b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#eL span{font-size:15px}#eL em{font-style:normal;font-weight:900;font-size:20px;min-width:26px;text-align:right}
 /* соперники в играх */
-#riv{position:fixed;left:10px;display:grid;gap:4px;justify-items:start;pointer-events:none}
+#riv{position:fixed;display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:0 28%;box-sizing:border-box;pointer-events:none}
 #riv span,#cO span,#dP span{display:inline-flex;gap:5px;align-items:center;background:var(--paper);border-radius:11px;padding:2px 9px 2px 3px;font-weight:700;font-size:14px}
-#riv .face,#cO .face,#dP .face{width:24px;height:24px}.off{opacity:.45}
+#riv span{font-size:11px;padding:1px 6px 1px 1px;gap:2px}#riv .face{width:18px;height:18px}
+#cO .face,#dP .face{width:24px;height:24px}.off{opacity:.45}
 .game{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(#6fcdf0,#d9f5ee);touch-action:none}
 .top{width:100%;min-height:50px;padding-right:112px;display:flex;gap:10px;align-items:center}.game .sc{position:static}
 #cT,#dT{background:var(--ink);color:var(--paper);border-radius:12px;padding:8px 12px;font-weight:700;white-space:nowrap}#dT.hot{background:var(--red)}
@@ -92,6 +94,7 @@ dt{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;col
 <div id="tower" hidden>
   <canvas id="cv" aria-label="Стройка башен"></canvas>
   <div id="mg"></div>
+  <button id="trot" aria-label="Повернуть блок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.3-5.2M17.5 2.5v5h-5"/></svg></button>
   <button id="tp" aria-label="Пауза и выход"><img src="art/pause.webp" alt=""></button>
   <div id="riv" hidden></div>
   <div id="tpop" class="pop" aria-live="polite"></div>
@@ -143,6 +146,7 @@ dt{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;col
 </section>
 <script src="core.js"></script>
 <script src="link.js"></script>
+<script src="planck.min.js"></script>
 <script src="tower.js"></script>
 <script src="cats.js"></script>
 <script src="draw.js"></script>
