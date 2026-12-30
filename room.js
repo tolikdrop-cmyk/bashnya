@@ -89,7 +89,7 @@ async function invite(b){
 
 /* ---------- Экран ---------- */
 const PIC={
-  tower:'<svg viewBox="0 0 64 64"><path d="M14 20 33 4l19 16z" fill="#ff4f79"/><path d="M17 20h32v13H17z" fill="#ffc72c"/><path d="M13 33h34v13H13z" fill="#3f8efc"/><path d="M18 46h32v14H18z" fill="#19bfae"/><path d="M22 23h6v7h-6zM37 23h6v7h-6zM19 36h6v7h-6zM34 36h6v7h-6zM24 49h6v8h-6zM38 49h6v8h-6z" fill="#fff"/></svg>',
+  tower:'<img src="art/icon-tower.webp" alt="">',
   cats:face(0),
   draw:'<svg viewBox="0 0 64 64"><rect x="6" y="8" width="46" height="48" rx="5" fill="#fff"/><path d="M13 44q8-22 15-8t16-14" fill="none" stroke="#e5304c" stroke-width="5" stroke-linecap="round"/><path d="M58 14 34 46l-5 9 9-5 25-31z" fill="#ffc72c"/><path d="M34 46l-5 9 9-5z" fill="#33204a"/></svg>'};
 $('avs').innerHTML=NM.map((n,i)=>'<button type="button" data-a="'+i+'" style="background:'+BG[i]+'" aria-label="'+n+'">'+face(i)+'</button>').join('');
@@ -98,8 +98,9 @@ $('nick').value=name;
 $('games').innerHTML=Object.keys(Games).map(k=>'<button data-g="'+k+'">'+PIC[k]+'<span><b>'+Games[k].name+'</b>'+Games[k].text+'<small hidden>Доступно в комнате с друзьями</small></span></button>').join('');
 $('games').querySelectorAll('button').forEach(b=>b.onclick=()=>{pick=b.dataset.g;ui()});
 function ui(){
+  if(joined)Games.tower.preload();
   $('home').hidden=joined||!!cur;$('lobby').hidden=!joined||!!cur;$('end').hidden=!(cur&&rows);
-  $('bar').style.display=cur&&!rows?'':'none';if(cur&&cur!==Games.tower){$('bar').hidden=false;$('bar').style.cssText='right:12px;top:calc(10px + env(safe-area-inset-top,0px))'}
+  $('bar').style.display=cur&&!rows&&cur!==Games.tower?'':'none';if(cur&&cur!==Games.tower){$('bar').hidden=false;$('bar').style.cssText='right:12px;top:calc(10px + env(safe-area-inset-top,0px))'}
   $('wave').style.display=Core.mute?'none':'';$('snd').setAttribute('aria-label',Core.mute?'Включить звук':'Выключить звук');
   if(!joined){
     const inv=gameLink.invited();$('hT').textContent=inv?'Вас ждут в комнате':'Игротека';$('enter').textContent=inv?'Войти в комнату':'Создать комнату';
