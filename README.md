@@ -1,6 +1,6 @@
 # Чья башня выше
 
-Браузерная гонка башен для двоих. Игра: https://tolikdrop-cmyk.github.io/bashnya/
+Браузерная гонка башен для двоих. Игра: https://bashnya-sigma.vercel.app
 
 Статический сайт без сборки: `index.html` (игра), `link.js` (связь игроков), `mqtt.min.js` (MQTT.js 5.18.1, MIT, см. `LICENSE.md`).
 
