@@ -2,7 +2,7 @@
    Экран: точки рисунка шириной 941 (D-точки). Башня: свои единицы, ось y вверх от постамента, финиш на высоте 1000. Физику считает planck.js. */
 {
 const {$,plural,tone,face}=Core,cv=$('cv'),g=cv.getContext('2d');
-const GOAL=30,TOP=1000,UNIT=TOP/GOAL,M=50,AMP=115,GAP=85,GRAV=900,DRIFT=.35,PLINTH=148,CELL=45,PX=225,EMAX=9,FREEZE=3,HOLD=6,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const GOAL=30,TOP=1000,UNIT=TOP/GOAL,M=50,AMP=115,GAP=85,GRAV=900,DRIFT=.35,PLINTH=148,CELL=45,PX=225,EMAX=9,FREEZE=3,HOLD=6,STAY=3,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const MAGIC=[
   {name:'Огонь',cost:5,txt:'сбивает у соперника верхний этаж'},
   {name:'Лёд',cost:4,txt:'замораживает кран соперника на 3 секунды'},
@@ -110,7 +110,7 @@ function simulate(b,i,dt){
   if(me&&(b.warn-=dt)<0&&moved&&!b.pend&&A.slice(0,HOLD).some(q=>!q.fz&&tilt(q.a)>.06&&speedOf(q)>5)){b.warn=4;pop('Кренится!');tone(240,.5,'sawtooth',.04)}
   const still=A.every(q=>q.fz||speedOf(q)<14||p?.q===q&&!p.hit),h=highest(b);
   if(still||!h||h.h<b.S.h)b.S.h=h&&h.q.y>-20?Math.max(0,Math.round(h.h)):0;
-  if(b.S.h>=TOP&&still&&!b.pend){if((b.hold+=dt)>.6&&winner()<0){b.S.w=Math.max(1,Math.round(T*1000));b.end=0;if(me)send();ui()}}else b.hold=0;
+  if(b.hold>=STAY&&winner()<0){b.S.w=Math.max(1,Math.round(T*1000));b.end=0;if(me)send();ui()}
   if(me&&mode==='net'&&(moved||b.moved)&&clock-sent>.2)send();
   b.moved=moved;
 }
@@ -134,7 +134,7 @@ const pivotY=()=>top+226,floorY=()=>DH-low-211-105,lineY=()=>top+395;
 const load_=b=>KINDS[kindAt(b.S.n)[0]].r[b.S.rot%4];
 function lift(b){const r=load_(b),t=b.S.h,PV=(floorY()-pivotY())/K;return Math.max(t+8,Math.min(t+GAP,PV-80-(r.y1-r.y0)))} // высота низа груза
 function aim(b){const x=swingX(b),v=AMP*Math.cos(phase(b))*speed(b.S)*DRIFT,h=Math.max(0,b.hy-b.S.h),t=(-60+Math.sqrt(3600+2*GRAV*h))/GRAV;return{x,v,land:x+v*t}}
-const canDrop=i=>{const b=B[i];return !!mode&&!paused&&b.S.up&&cd<=0&&b.swing>.2&&!b.S.fx.ice&&winner()<0&&(mode!=='net'||i===0)};
+const canDrop=i=>{const b=B[i];return !!mode&&!paused&&b.S.up&&!b.hold&&cd<=0&&b.swing>.2&&!b.S.fx.ice&&winner()<0&&(mode!=='net'||i===0)};
 function drop(i,at){
   if(!canDrop(i))return;const b=B[i],S=b.S,a=aim(b),r=load_(b);if(b.pend)settle(b,i);
   const q=put(b,S.n,at??a.x,b.hy-r.y0,-S.rot%4*Math.PI/2,S.rot%4,at===undefined?a.v:0,-60);b.pend={q,t:0,hit:0,rot:S.rot%4};b.hook=.5;
@@ -232,7 +232,7 @@ function crane(b,cx,c){
   g.drawImage(im,0,0,516,800,0,y,516*q,800*q);g.restore();
   if(winner()>=0)return;
   const py=pivotY(),S=b.S,wy=py+20;
-  if(!S.up){const h=Math.max(0,b.hook)/.5,y1=wy+60+h*60;rope(cx,wy,cx,y1-14,6);g.drawImage(IMG.hook,cx-15,y1-20,30,41);return}
+  if(!S.up||b.hold){const h=Math.max(0,b.hook)/.5,y1=wy+60+h*60;rope(cx,wy,cx,y1-14,6);g.drawImage(IMG.hook,cx-15,y1-20,30,41);return}
   const [k,v]=kindAt(S.n),r=load_(b),x=cx+swingX(b)*K,t=-swingX(b)/AMP*.1*(calm?0:1),bot=GY-b.hy*K,cyy=bot+r.y0*K,ty=cyy-r.y1*K,hy=Math.max(wy+42,ty-46);
   const hx=cx+(x-cx)*Math.min(1,(hy-wy)/Math.max(1,cyy-wy));
   rope(cx+(hx-cx)*.02,wy,hx,hy-18,6);
@@ -247,15 +247,16 @@ function crane(b,cx,c){
   // золотая стрелка: куда опускать
   const ay=GY-b.S.h*K-26+(calm?0:Math.sin(clock*5)*4),ax=cx+(highest(b)?.q.x||0)*K;if(b===B[0]&&S.n<4&&cd<=0){g.lineJoin='miter';for(const [st,wd] of[['#6b3a12',9],['#ffd23c',5]]){g.strokeStyle=st;g.lineWidth=wd;for(const d of[0,12]){g.beginPath();g.moveTo(ax-13,ay-16+d);g.lineTo(ax,ay-6+d);g.lineTo(ax+13,ay-16+d);g.stroke()}}}
 }
-function scale(b,r){ // шкала высоты 0–30 и золотая линия финиша
-  const z=K*zoom,x=470,Y=n=>GY-n*UNIT*z,y1=Y(GOAL);
-  g.fillStyle='rgba(28,11,48,.55)';g.fillRect(x-5,y1,10,GY-y1);
-  for(let n=0;n<=GOAL;n++){const w=n%5?7:13;g.fillStyle='#ffd23c';g.fillRect(x-w,Y(n)-1.5,w*2,3)}
+function finishLine(){
+  const y1=GY-TOP*K*zoom;
   g.fillStyle='#6b3a12';g.fillRect(70,y1-4,801,9);g.fillStyle='#ffd23c';for(let j=70;j<871;j+=26)g.fillRect(j,y1-2.5,17,6);
   g.drawImage(IMG.flag,832-6,y1-54);g.save();g.translate(941,0);g.scale(-1,1);g.drawImage(IMG.flag,832-6,y1-54);g.restore();
   g.drawImage(IMG.cup,404,y1-100);
-  for(let n=5;n<GOAL;n+=5){g.fillStyle='#ffd23c';g.fillRect(x-22,Y(n)-16,44,32);g.fillStyle='#2b1140';g.fillRect(x-19,Y(n)-13,38,26);text(n,x,Y(n)+1,24)}
-  for(const [q,d,c] of[[r,1,'#e0364f'],[b,-1,'#4a6bff']]){if(!q)continue;const y=GY-Math.min(q.S.h,TOP+20)*z,X=x+d*24;g.beginPath();g.moveTo(X,y);g.lineTo(X+d*24,y-15);g.lineTo(X+d*24,y+15);g.closePath();g.lineJoin='round';g.strokeStyle='#1c0b30';g.lineWidth=7;g.stroke();g.fillStyle=c;g.fill();g.strokeStyle='#fff3cf';g.lineWidth=2;g.stroke()}
+}
+function countdown(b,x,c){ // сколько ещё простоять на финише
+  if(!b.hold||winner()>=0)return;const y=GY-TOP*K*zoom+88,p=Math.min(1,b.hold/STAY);
+  g.fillStyle='#2b1140';g.beginPath();g.arc(x,y,46,0,7);g.fill();g.lineWidth=11;g.strokeStyle='#1c0b30';g.stroke();
+  g.strokeStyle=c;g.lineWidth=8;g.beginPath();g.arc(x,y,46,-Math.PI/2,-Math.PI/2+Math.PI*2*p);g.stroke();text(Math.max(1,Math.ceil(STAY-b.hold)),x,y+3,56);
 }
 function panel(b){
   const y=DH-low-211;g.fillStyle='#2b1140';g.fillRect(0,y+190,941,DH);g.drawImage(IMG.panel,0,y);
@@ -270,9 +271,9 @@ function draw(){
   if(loaded<NAMES.length){text('Загружаем: '+Math.round(loaded/NAMES.length*100)+'%',470,DH/2,54);g.restore();return}
   const b=B[0],r=B[foe],fy=Math.min(0,GY-2358);g.drawImage(IMG.far,0,fy);
   g.fillStyle='#2f4420';g.fillRect(0,GY+140,941,DH);g.drawImage(IMG.ground,0,GY-22);
-  scale(b,r);
+  finishLine();
   if(!endShown){if(r)crane(r,941-PX,1);crane(b,PX,0)}
-  if(r)tower(r,941-PX,1);tower(b,PX,0);
+  if(r)tower(r,941-PX,1);tower(b,PX,0);countdown(b,PX+140,'#ffd23c');if(r)countdown(r,941-PX-140,'#ff5a6e');
   if(!endShown){panel(b);
     [[b,34,250],[r,574,790]].forEach(([q,x,t],j)=>{if(!q)return;g.drawImage(IMG['plate'+j],x,top+16);text(floors(q)+'/'+GOAL,x===34?t-8:t-4,top+75,46);if(j&&mode==='net')text(q.name,t-50,top+150,28)})}
   g.restore();
@@ -287,6 +288,9 @@ function step(dt){
   if(cd>0){cd-=dt;const n=Math.ceil(cd-.2);if(n!==cdN&&cd>.2){cdN=n;pop(String(n));tone(440,.12)}if(cd<=0){cdN=0;pop('Строим!');tone(880,.25);ui()}}
   else if(winner()<0)T+=dt;
   B.forEach((b,i)=>{
+    // финиш засчитывается, если башня простояла на золотой линии три секунды подряд
+    if(b.S.h>=TOP&&winner()<0){const n=Math.ceil(STAY-b.hold);if(!b.hold){pop(i?(B.length>2?b.name:'Соперник')+' на финише!':'Держись!');if(i>0)foe=i;if(!i)send()}b.hold+=dt;if(Math.ceil(STAY-b.hold)!==n||b.hold===dt)tone(i?330:520,.14,'triangle',.14)}
+    else if(b.hold&&winner()<0){b.hold=0;if(!i){pop('Не устояла!');send()}}
     if(b.W)simulate(b,i,dt);
     else for(const q of b.L){q.u=Math.min(1,(q.u??1)+dt/(q.dur||.2));if(q.to){q.x=q.fr[0]+(q.to[0]-q.fr[0])*q.u;q.y=q.fr[1]+(q.to[1]-q.fr[1])*q.u;q.a=q.fr[2]+(q.to[2]-q.fr[2])*q.u}if(q.dead)q.dead=Math.min(1.1,q.dead+dt)}
     if(cd<=0&&b.S.up&&winner()<0&&!b.S.fx.ice){b.swing+=dt;b.ph+=dt*speed(b.S)}
@@ -353,7 +357,7 @@ addEventListener('keydown',e=>{if(!mode||e.repeat||e.target.closest?.('.sheet'))
 addEventListener('resize',size);
 Games.tower={
   name:'Башня',min:1,text:'Стройте из разных форм до золотой линии. Огонь, лёд и молния мешают соперникам.',
-  rules:'<p>Нажмите на экран, чтобы кран отпустил блок. Кнопка со стрелкой в центре поворачивает его на четверть оборота.</p><p>Кто первым достроит башню до золотой линии на 30 этаже, тот победил. Одну и ту же фигуру можно положить низко и надёжно или поставить стоймя, чтобы вырасти быстрее.</p><p>Смотрите на форму предыдущего блока и на баланс: верхние шесть блоков могут съехать и упасть. То, что ниже, уже схватилось и стоит крепко.</p><p>Каждый блок даёт энергию для магии, поставленный без щелей даёт вдвое больше. Три точных блока подряд дают щит от одного удара.</p>'+MAGIC.map((m,k)=>'<p class="mr"><img src="art/g'+(k+1)+'.webp" alt="" loading="lazy"><span><b>'+m.name+'</b> '+m.txt+'.</span></p>').join(''),
+  rules:'<p>Нажмите на экран, чтобы кран отпустил блок. Кнопка со стрелкой в центре поворачивает его на четверть оборота.</p><p>Достройте башню до золотой линии на 30 этаже и продержитесь там 3 секунды. Кто сделает это первым, тот победил. Одну и ту же фигуру можно положить низко и надёжно или поставить стоймя, чтобы вырасти быстрее.</p><p>Смотрите на форму предыдущего блока и на баланс: верхние шесть блоков могут съехать и упасть. То, что ниже, уже схватилось и стоит крепко.</p><p>Каждый блок даёт энергию для магии, поставленный без щелей даёт вдвое больше. Три точных блока подряд дают щит от одного удара.</p>'+MAGIC.map((m,k)=>'<p class="mr"><img src="art/g'+(k+1)+'.webp" alt="" loading="lazy"><span><b>'+m.name+'</b> '+m.txt+'.</span></p>').join(''),
   preload:()=>load().catch(()=>{}),
   start(c){
     ctx=c;mode=c.mode;foe=1;paused=endShown=false;out=[];aid=0;T=0;cd=3.2;cdN=0;GY=0;
@@ -373,5 +377,5 @@ Games.tower={
   },
   refresh(){if(mode)ui()}
 };
-window.__test?.({get B(){return B},KINDS,swingX,aim,canDrop,drop,turn,plan,cast,hit,winner,floors,ui,get mode(){return mode}});
+window.__test?.({get B(){return B},put,KINDS,swingX,aim,canDrop,drop,turn,plan,cast,hit,winner,floors,ui,get mode(){return mode}});
 }
