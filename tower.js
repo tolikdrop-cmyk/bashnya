@@ -7,7 +7,7 @@ const GOAL=30,TOP=1000,UNIT=TOP/GOAL,M=50,GAP=85,GRAV=900,LANE=178,SPEED=100,FAS
 const HUE=[null,352];
 
 /* ---------- Картинки ---------- */
-const IMG={},NAMES='rooms plate0 plate1 cup flag crane wheel hook base panel far ground'.split(' '),EXTRA=['knight','knight-front','dragon'];let test=false;
+const IMG={},NAMES='rooms plate0 plate1 cup flag crane wheel hook base panel far ground'.split(' '),EXTRA=['knight','knight-front','dragon-parts','dragon-turns'];let test=false;
 const names=()=>test?[...NAMES,...EXTRA]:NAMES,done=()=>names().filter(n=>IMG[n]?.width).length,all=()=>done()===names().length;
 const wait={},pic=n=>wait[n]??=new Promise((ok,no)=>{const i=new Image();i.onload=()=>{IMG[n]=i;ok()};i.onerror=()=>{delete wait[n];no(Error(n))};i.src='art/'+n+'.webp'}),load=()=>Promise.all(names().map(pic));
 const dyed={};
@@ -232,6 +232,7 @@ function draw(){
   const b=B[0],r=B[foe],fy=Math.min(0,GY-2358);g.drawImage(IMG.far,0,fy);
   g.fillStyle='#2f4420';g.fillRect(0,GY+140,941,DH);g.drawImage(IMG.ground,0,GY-22);
   finishLine();
+  if(test&&!endShown)magic.back(g);
   if(!endShown){if(r)crane(r,941-PX,1);crane(b,PX,0)}
   if(r)tower(r,941-PX,1);tower(b,PX,0);if(test&&!endShown)magic.draw(g);countdown(b,PX+140,'#ffd23c');if(r)countdown(r,941-PX-140,'#ff5a6e');
   if(!endShown){if(!test)panel(b);
