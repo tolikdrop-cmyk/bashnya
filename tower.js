@@ -3,7 +3,7 @@
    Экран: точки рисунка шириной 941 (D-точки). Башня: свои единицы, ось y вверх от постамента, финиш на высоте 1000. Физику считает planck.js. */
 {
 const {$,plural,tone,face}=Core,cv=$('cv'),g=cv.getContext('2d');
-const GOAL=30,TOP=1000,UNIT=TOP/GOAL,M=50,GAP=85,GRAV=900,LANE=178,SPEED=150,FASTER=.12,MAGNET=.1,PLINTH=148,CELL=45,PX=225,HOLD=6,STAY=3;
+const GOAL=30,TOP=1000,UNIT=TOP/GOAL,M=50,GAP=85,GRAV=900,LANE=178,SPEED=100,FASTER=.12,MAGNET=.1,PLINTH=148,CELL=45,PX=225,HOLD=6,STAY=3;
 const HUE=[null,352];
 
 /* ---------- Картинки ---------- */
