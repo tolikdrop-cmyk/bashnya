@@ -7,15 +7,18 @@ const GOAL=30,TOP=1000,UNIT=TOP/GOAL,M=50,GAP=85,GRAV=900,LANE=178,SPEED=100,FAS
 const HUE=[null,352];
 
 /* ---------- Картинки ---------- */
-const IMG={},NAMES='rooms plate0 plate1 cup flag crane wheel hook base panel far ground'.split(' ');let loading=null,loaded=0;
-const load=()=>loading??=Promise.all(NAMES.map(n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{IMG[n]=i;loaded++;ok()};i.onerror=()=>no(Error(n));i.src='art/'+n+'.webp'}))).catch(e=>{loading=null;throw e});
+const IMG={},NAMES='rooms plate0 plate1 cup flag crane wheel hook base panel far ground'.split(' '),EXTRA=['knight','knight-front','dragon'];let test=false;
+const names=()=>test?[...NAMES,...EXTRA]:NAMES,done=()=>names().filter(n=>IMG[n]?.width).length,all=()=>done()===names().length;
+const wait={},pic=n=>wait[n]??=new Promise((ok,no)=>{const i=new Image();i.onload=()=>{IMG[n]=i;ok()};i.onerror=()=>{delete wait[n];no(Error(n))};i.src='art/'+n+'.webp'}),load=()=>Promise.all(names().map(pic));
 const dyed={};
 function dye(name,c){ // синие крыши, флаги и гербы перекрашиваем в цвет игрока
   if(!c)return IMG[name];const key=name+c;if(dyed[key])return dyed[key];
   const im=IMG[name],q=document.createElement('canvas');q.width=im.width;q.height=im.height;const x=q.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);
-  const d=x.getImageData(0,0,q.width,q.height),a=d.data,h=HUE[c]/60;
+  const d=x.getImageData(0,0,q.width,q.height),a=d.data,ice=c==='ice',h=ice?0:HUE[c]/60,sky=/knight|dragon/.test(name);
   for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;const r=a[i],G=a[i+1],b=a[i+2];
-    const mx=Math.max(r,G,b),mn=Math.min(r,G,b),C=mx-mn;if(b!==mx||C<mx*.38||C<22||r>G*1.45+8)continue;
+    if(ice){const l=r*.35+G*.45+b*.2;a[i]=l*.62+38;a[i+1]=l*.78+62;a[i+2]=Math.min(255,l*.8+100);continue}
+    if(sky&&G>b*.66)continue; // бирюзовые рога и руны остаются
+    const mx=Math.max(r,G,b),mn=Math.min(r,G,b),C=mx-mn;if(b!==mx||C<mx*.38||C<22||r>G*1.45+8&&!(sky&&C>mx*.5))continue;
     const o=HUE[c]===46?mx*1.05:mx,m=o-C,X=C*(1-Math.abs(h%2-1)),t=h<1?[C,X,0]:h<2?[X,C,0]:h<3?[0,C,X]:h<4?[0,X,C]:h<5?[X,0,C]:[C,0,X];
     a[i]=t[0]+m;a[i+1]=t[1]+m;a[i+2]=t[2]+m}
   x.putImageData(d,0,0);return dyed[key]=q;
@@ -57,8 +60,8 @@ const kindAt=n=>order[n%order.length];
 
 /* ---------- Состояние. S: n бросков, s серия идеальных, c мана, h высота башни, rot поворот груза, up груз на кране, w время победы. L: блоки ---------- */
 const fresh=()=>({n:0,s:0,c:0,h:0,rot:0,up:1,w:0});
-const mk=()=>({S:fresh(),L:[],W:null,acc:0,pend:null,hold:0,lost:0,warn:0,end:-1,wait:0,x:0,dir:1,hy:GAP,ra:0,hook:0,bot:{}});
-let B=[mk(),mk()],mode=null,ctx=null,raf=0,foe=1,cd=0,cdN=0,T=0,W=0,H=0,D=1,clock=0,last=0,sent=0,paused=false,endShown=false,zoom=1,GY=0,s=1,ox=0,DH=1672,top=0,low=0,K=1;
+const mk=()=>({S:fresh(),fx:magic.fresh(),thaw:0,L:[],W:null,acc:0,pend:null,hold:0,lost:0,warn:0,end:-1,wait:0,x:0,dir:1,hy:GAP,ra:0,hook:0,bot:{}});
+let B=[],mode=null,ctx=null,raf=0,foe=1,cd=0,cdN=0,T=0,W=0,H=0,D=1,clock=0,last=0,sent=0,paused=false,endShown=false,zoom=1,GY=0,s=1,ox=0,DH=1672,PH=211,top=0,low=0,K=1;
 const floors=b=>Math.min(GOAL,Math.floor(b.S.h/UNIT+.02));
 const winner=()=>{let r=-1;B.forEach((b,i)=>{const w=b.S.w;if(w&&(r<0||w<B[r].S.w||w===B[r].S.w&&b.ord<B[r].ord))r=i});return r};
 // справа показываем того из соперников, кто сейчас выше всех
@@ -79,6 +82,8 @@ const kill=(b,q)=>{if(q.o){b.W.destroyBody(q.o);q.o=null}b.L=b.L.filter(z=>z!==q
 const shapeOf=q=>{const c=Math.cos(q.a),n=Math.sin(q.a);return KINDS[q.k].f.map(f=>f.map(([x,y])=>[q.x+x*c-y*n,q.y+x*n+y*c]))};
 const topOf=q=>Math.max(...shapeOf(q).flat().map(p=>p[1]));
 const speedOf=q=>{const v=q.o.getLinearVelocity();return Math.hypot(v.x,v.y)*M+Math.abs(q.o.getAngularVelocity())*40};
+// уничтожить блок: всё, что на нём держалось, снова становится подвижным
+function crush(b,q){if(b.pend?.q===q){b.pend=null;ready(b)}kill(b,q);b.thaw=2;for(const z of b.L)if(z.o){if(z.fz){z.fz=0;z.o.setDynamic()}z.o.setAwake(true)}}
 const alive=b=>b.L.filter(q=>!q.dead);
 const highest=b=>{let r=null,h=-1e9;for(const q of alive(b)){if(b.pend?.q===q&&!b.pend.hit)continue;const t=topOf(q);if(t>h){h=t;r=q}}return r&&{q:r,h}};
 const tilt=a=>{const z=Math.PI/2;return Math.abs(a-Math.round(a/z)*z)};
@@ -96,7 +101,7 @@ function simulate(b,i,dt){
   if(p){
     p.t+=dt;const q=p.q;
     // магнит: у самой опоры середина блока встаёт над серединой предыдущего
-    if(p.tx!==null&&!p.hit&&(q.touch||q.y<p.y+45)){const x=q.touch?p.tx:q.x+(p.tx-q.x)*Math.min(1,dt*22);q.x=x;q.o.setPosition({x:x/M,y:q.y/M})}
+    if(p.tx!==null&&!p.hit&&(q.touch||(p.sure||q.y<p.y+45))){const x=q.touch?p.tx:q.x+(p.tx-q.x)*Math.min(1,dt*(p.sure?12:22));q.x=x;q.o.setPosition({x:x/M,y:q.y/M})}
     if(!p.hit&&(q.touch||q.dead)){p.hit=p.t;tone(190,.12,'square',.08*v);tone(110,.2,'triangle',.22*v,.02)}
     if(p.hit&&p.t-p.hit>.35||p.t>3)ready(b);
     if(q.dead||!b.L.includes(q)){b.pend=null;ready(b);b.S.s=0;tone(150,.4,'sawtooth',.1*v);if(me&&winner()<0)pop('Мимо!')}
@@ -104,7 +109,7 @@ function simulate(b,i,dt){
   }
   if(b.lost){b.lostT=(b.lostT||0)+dt;if(b.lostT>.12){tone(95,.5,'sawtooth',.12*v);tone(55,.7,'square',.1*v,.2);b.S.s=0;if(me&&winner()<0)pop('Рухнуло!');b.lost=0;b.lostT=0}}
   // раствор схватывается: под шестью верхними блоками башня становится монолитной
-  const A=alive(b).sort((a,c)=>c.y-a.y);A.forEach((q,n)=>{if(n>=HOLD&&!q.fz&&speedOf(q)<4&&tilt(q.a)<.5){q.fz=1;q.o.setStatic()}});
+  const A=alive(b).sort((a,c)=>c.y-a.y);b.thaw-=dt;if(b.thaw<=0)A.forEach((q,n)=>{if(n>=HOLD&&!q.fz&&speedOf(q)<4&&tilt(q.a)<.5){q.fz=1;q.o.setStatic()}});
   if(me&&(b.warn-=dt)<0&&moved&&!b.pend&&A.slice(0,HOLD).some(q=>!q.fz&&tilt(q.a)>.06&&speedOf(q)>5)){b.warn=4;pop('Кренится!');tone(240,.5,'sawtooth',.04)}
   const still=A.every(q=>q.fz||speedOf(q)<14||p?.q===q&&!p.hit),h=highest(b);
   if(still||!h||h.h<b.S.h)b.S.h=h&&h.q.y>-20?Math.max(0,Math.round(h.h)):0;
@@ -122,23 +127,25 @@ function settle(b,i){ // блок лёг. Идеально: сработал м�
 }
 
 /* ---------- Кран ---------- */
-const speed=b=>SPEED*(1+FASTER*Math.floor(floors(b)/5)); // каждые пять этажей быстрее
+const speed=b=>SPEED*(1+FASTER*Math.floor(floors(b)/5))*(b.fx.fast?2:1); // каждые пять этажей быстрее
 const half=b=>{const r=load_(b);return(r.x1-r.x0)/2};
 function start(b){b.wait=0;b.dir=b.S.n%2?-1:1;b.x=-b.dir*(LANE-half(b))} // новый блок появляется у края и едет к другому
 function move(b,dt){const m=LANE-half(b);b.x+=b.dir*speed(b)*dt;if(Math.abs(b.x)>m){b.dir=-Math.sign(b.x);b.x=Math.max(-m,Math.min(m,2*Math.sign(b.x)*m-b.x))}}
+// ветер раскачивает груз до сброса: сдвиг и наклон
+const gust=b=>b.fx.wind?[36*Math.sin(clock*3),.24*Math.sin(clock*3+.5)]:[0,0];
 const mid=q=>{const X=shapeOf(q).flat().map(p=>p[0]);return(Math.min(...X)+Math.max(...X))/2};
-const pivotY=()=>top+226,floorY=()=>DH-low-211-105,lineY=()=>top+395;
+const pivotY=()=>top+226,floorY=()=>DH-low-PH-105,lineY=()=>top+395;
 const load_=b=>KINDS[kindAt(b.S.n)[0]].r[b.S.rot%4];
 function lift(b){const r=load_(b),t=b.S.h,PV=(floorY()-pivotY())/K;return Math.max(t+8,Math.min(t+GAP,PV-80-(r.y1-r.y0)))} // высота низа груза
-const canDrop=i=>{const b=B[i];return !!mode&&!paused&&b.S.up&&!b.hold&&cd<=0&&b.wait>.15&&winner()<0&&(mode!=='net'||i===0)};
+const canDrop=i=>{const b=B[i];return !!mode&&!paused&&b.S.up&&!b.hold&&cd<=0&&b.wait>.15&&!b.fx.ice&&winner()<0&&(mode!=='net'||i===0)};
 function drop(i,at){ // падает строго вниз; магнит ловит в пределах 10% ширины блока
   if(!canDrop(i))return;const b=B[i],S=b.S,r=load_(b);if(b.pend)settle(b,i);
-  const x=at??b.x,prev=alive(b).reduce((a,q)=>!a||q.id>a.id?q:a,null),c=prev?mid(prev):0,tx=Math.abs(x-c)<=(r.x1-r.x0)*MAGNET?c:null;
-  let y=-1e4;const F=alive(b).flatMap(shapeOf);for(let u=r.x0+1;u<r.x1;u+=4){const m=spanAll(r.f,u),t=spanAll(F,x+u);if(m)y=Math.max(y,(t?t[1]:0)-m[0])}
-  const q=put(b,S.n,x,b.hy-r.y0,-S.rot%4*Math.PI/2,S.rot%4,0,-60);b.pend={q,t:0,hit:0,tx,y};b.hook=.5;
+  const [gx,ga]=gust(b),x=(at??b.x)+gx,sure=b.fx.sure>0,prev=alive(b).reduce((a,q)=>!a||q.id>a.id?q:a,null),c=prev?mid(prev):0,tx=sure||!b.fx.nomag&&Math.abs(x-c)<=(r.x1-r.x0)*MAGNET?c:null;if(sure)b.fx.sure--;b.fx.wind=0;
+  let y=-1e4;const F=alive(b).flatMap(shapeOf);for(let u=r.x0+1;u<r.x1;u+=4){const m=spanAll(r.f,u),t=spanAll(F,(sure?tx:x)+u);if(m)y=Math.max(y,(t?t[1]:0)-m[0])}
+  const q=put(b,S.n,x,b.hy-r.y0,-S.rot%4*Math.PI/2-(sure?0:ga),S.rot%4,0,-60);b.pend={q,t:0,hit:0,tx,y,sure};b.hook=.5;
   S.n++;S.up=0;if(i===0){tone(330,.08,'sine',.12);send()}ui();
 }
-function turn(i,n=1){const b=B[i];if(!mode||paused||!b.S.up||winner()>=0)return;b.S.rot=(b.S.rot+n)%4;b.ra-=n;const m=LANE-half(b);b.x=Math.max(-m,Math.min(m,b.x));if(i===0){tone(520,.06,'triangle',.12);send()}}
+function turn(i,n=1){const b=B[i];if(!mode||paused||!b.S.up||b.fx.ice||winner()>=0)return;b.S.rot=(b.S.rot+n)%4;b.ra-=n;const m=LANE-half(b);b.x=Math.max(-m,Math.min(m,b.x));if(i===0){tone(520,.06,'triangle',.12);send()}}
 
 /* ---------- Бот: ищет поворот и место, где у блока самая широкая опора ---------- */
 function plan(b){
@@ -155,7 +162,7 @@ function plan(b){
   });return best||{rot:0,x:0};
 }
 function bot(dt){
-  const b=B[1],o=b.bot,x0=o.at??0,x1=o.at=b.x;
+  const b=B[1],o=b.bot,x0=o.at??0,x1=o.at=b.x+gust(b)[0];
   if(canDrop(1)){
     if(o.n!==b.S.n){o.n=b.S.n;o.wait=.7+Math.random()*1.2;const p=plan(b),q=()=>Math.random()+Math.random()+Math.random()-1.5;o.rot=p.rot;const m=LANE-(R=>(R.x1-R.x0)/2)(KINDS[kindAt(b.S.n)[0]].r[p.rot]);o.x=Math.max(2-m,Math.min(m-2,p.x+q()*18))}
     o.wait-=dt;if(b.S.rot!==o.rot){if(o.wait<.5){turn(1);o.wait=.8}}
@@ -168,7 +175,7 @@ const send=()=>{if(mode==='net'){sent=clock;ctx.send({b:enc(B[0])})}};
 const probe=document.createElement('div');probe.style.cssText='position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';document.body.append(probe);
 function size(){
   D=Math.min(devicePixelRatio||1,2.5);W=innerWidth;H=innerHeight;cv.width=Math.round(W*D);cv.height=Math.round(H*D);
-  const v=Math.min(W,H*.64),c=getComputedStyle(probe);s=v/941;ox=(W-v)/2;DH=H/s;top=(parseFloat(c.paddingTop)||0)/s;low=(parseFloat(c.paddingBottom)||0)/s*.7;K=Math.min(1.24,(floorY()-lineY())/TOP);if(mode)ui();
+  const v=Math.min(W,H*.64),c=getComputedStyle(probe);s=v/941;ox=(W-v)/2;DH=H/s;top=(parseFloat(c.paddingTop)||0)/s;low=(parseFloat(c.paddingBottom)||0)/s*.7;PH=test?Math.max(400,172/s):211;K=Math.min(1.24,(floorY()-lineY())/TOP);if(mode)ui();
 }
 const text=(t,x,y,z,a='center')=>{g.font='700 '+z+'px "Pixelify Sans",Rubik,sans-serif';g.textAlign=a;g.textBaseline='middle';g.lineJoin='round';g.lineWidth=z*.2;g.strokeStyle='#1c0b30';g.strokeText(t,x,y);g.fillStyle='#fff3cf';g.fillText(t,x,y)};
 function rope(x0,y0,x1,y1,w){
@@ -195,10 +202,11 @@ function crane(b,cx,c){ // каретка едет по балке, трос в�
   const S=b.S,wy=y+175*q,x=cx+b.x*K,wheel=()=>g.drawImage(IMG.wheel,x-27,wy-27,54,54);
   if(winner()>=0||!S.up||b.hold){const h=Math.max(0,b.hook)/.5,y1=wy+75+h*60;rope(x,wy+20,x,y1-14,6);g.drawImage(IMG.hook,x-15,y1-20,30,41);wheel();return}
   const [k,v]=kindAt(S.n),r=load_(b),cy=GY-b.hy*K+r.y0*K,hy=Math.max(wy+62,cy-r.y1*K-46),w=(r.x1-r.x0)/2;
+  const [gx,ga]=gust(b),an=-Math.asin(Math.max(-.6,Math.min(.6,gx*K/(cy-wy))));g.save();g.translate(x,wy);g.rotate(an);g.translate(-x,-wy);
   rope(x,wy+20,x,hy-18,6);
   for(const u of[-1,1])for(let f=.7;f>=0;f-=.1){const X=u*w*f,p=spanAll(r.f,X);if(p){rope(x,hy+14,x+X*K,cy-p[1]*K,4);break}}
   g.drawImage(IMG.hook,x-15,hy-20,30,41);wheel();
-  block(k,v,S.rot%4,c,x,cy,b.ra*Math.PI/2,K);
+  block(k,v,S.rot%4,b.fx.ice?'ice':c,x,cy,b.ra*Math.PI/2+(b.fx.wind?ga-an:0),K);g.restore();if(b.fx.wind)wheel();
 }
 function finishLine(){
   const y1=GY-TOP*K*zoom;
@@ -220,32 +228,33 @@ function panel(b){ // слева мана, справа серия идеаль�
 function draw(){
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#1c0b30';g.fillRect(0,0,cv.width,cv.height);
   g.save();g.setTransform(s*D,0,0,s*D,ox*D,0);g.beginPath();g.rect(0,0,941,DH);g.clip();g.imageSmoothingQuality='high';
-  if(loaded<NAMES.length){text('Загружаем: '+Math.round(loaded/NAMES.length*100)+'%',470,DH/2,54);g.restore();return}
+  if(!all()){text('Загружаем: '+Math.round(done()/names().length*100)+'%',470,DH/2,54);g.restore();return}
   const b=B[0],r=B[foe],fy=Math.min(0,GY-2358);g.drawImage(IMG.far,0,fy);
   g.fillStyle='#2f4420';g.fillRect(0,GY+140,941,DH);g.drawImage(IMG.ground,0,GY-22);
   finishLine();
   if(!endShown){if(r)crane(r,941-PX,1);crane(b,PX,0)}
-  if(r)tower(r,941-PX,1);tower(b,PX,0);countdown(b,PX+140,'#ffd23c');if(r)countdown(r,941-PX-140,'#ff5a6e');
-  if(!endShown){panel(b);
+  if(r)tower(r,941-PX,1);tower(b,PX,0);if(test&&!endShown)magic.draw(g);countdown(b,PX+140,'#ffd23c');if(r)countdown(r,941-PX-140,'#ff5a6e');
+  if(!endShown){if(!test)panel(b);
     [[b,34,250],[r,574,790]].forEach(([q,x,t],j)=>{if(!q)return;g.drawImage(IMG['plate'+j],x,top+16);text(floors(q)+'/'+GOAL,x===34?t-8:t-4,top+75,46);if(j&&mode==='net')text(q.name,t-50,top+150,28)})}
   g.restore();
 }
 function frame(now){
   if(!mode)return;const dt=Math.min(.05,(now-last)/1000||0);last=now;raf=requestAnimationFrame(frame);
-  if(loaded<NAMES.length){draw();return}
+  if(!all()){draw();return}
   if(!paused||mode==='net')step(dt);draw();
 }
 function step(dt){
   clock+=dt;
   if(cd>0){cd-=dt;const n=Math.ceil(cd-.2);if(n!==cdN&&cd>.2){cdN=n;pop(String(n));tone(440,.12)}if(cd<=0){cdN=0;pop('Строим!');tone(880,.25);ui()}}
   else if(winner()<0)T+=dt;
+  if(test&&winner()<0)magic.step(dt);
   B.forEach((b,i)=>{
     // финиш засчитывается, если башня простояла на золотой линии три секунды подряд
     if(b.S.h>=TOP&&winner()<0){const n=Math.ceil(STAY-b.hold);if(!b.hold){pop(i?(B.length>2?b.name:'Соперник')+' на финише!':'Держись!');if(i>0)foe=i;if(!i)send()}b.hold+=dt;if(Math.ceil(STAY-b.hold)!==n||b.hold===dt)tone(i?330:520,.14,'triangle',.14)}
     else if(b.hold&&winner()<0){b.hold=0;if(!i){pop('Не устояла!');send()}}
     if(b.W)simulate(b,i,dt);
     else for(const q of b.L){q.u=Math.min(1,(q.u??1)+dt/(q.dur||.2));if(q.to){q.x=q.fr[0]+(q.to[0]-q.fr[0])*q.u;q.y=q.fr[1]+(q.to[1]-q.fr[1])*q.u;q.a=q.fr[2]+(q.to[2]-q.fr[2])*q.u}if(q.dead)q.dead=Math.min(1.1,q.dead+dt)}
-    if(cd<=0&&b.S.up&&winner()<0&&!b.hold){b.wait+=dt;move(b,dt)}
+    if(cd<=0&&b.S.up&&winner()<0&&!b.hold&&!b.fx.ice){b.wait+=dt;move(b,dt)}
     if(b.S.up)b.hy+=(lift(b)-b.hy)*(1-Math.exp(-dt*7));b.hook-=dt;b.ra*=Math.exp(-dt*16);
     if(mode==='bot'&&i===1)bot(dt);
     if(b.end>=0){const t=b.end;b.end+=dt;if(t<1.4&&b.end>=1.4)finish()}
@@ -272,6 +281,9 @@ function remote(b,o){
   if(o.S.w&&b.end<0)b.end=0;ui();
 }
 
+const magic=Magic({B:()=>B,IMG,dye,pop,tone,text,alive,shapeOf,crush,UNIT,K:()=>K*zoom,GY:()=>GY,X:i=>i?941-PX:PX,sky:()=>top+262,high:b=>highest(b)?.h});
+B=[mk(),mk()];
+
 /* ---------- Кнопки и подписи ---------- */
 function pop(t){const e=$('tpop');e.textContent=t;e.classList.remove('go');void e.offsetWidth;e.classList.add('go')}
 function finish(){
@@ -280,12 +292,18 @@ function finish(){
   ctx.end(o.map(q=>({id:q.b.id,rank:o.findIndex(z=>z.n===q.n),val:plural(floors(q.b),'этаж','этажа','этажей')})));ui();
 }
 function pause(v){paused=v;$('tmenu').hidden=!v;$('tsnd').textContent=Core.mute?'Включить звук':'Выключить звук';$('tnote').textContent=mode==='net'?'Соперники продолжают строить, игра не остановится.':'Игра на паузе.'}
+// режим «Проверка»: все действия бесплатно, за себя или за бота
+let who=0;const LINE={wind:'M3 9h11a3 3 0 1 0-3-3M3 14h15a3 3 0 1 1-3 3M3 19h6',nomag:'M6 4v8a6 6 0 0 0 12 0V4M6 8h4M14 8h4M3 21 21 3',fast:'M4 5l7 7-7 7M12 5l7 7-7 7',ice:'M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 4l3 3 3-3M9 20l3-3 3 3',shield:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',rain:'M7 14a4 4 0 0 1 0-8 6 6 0 0 1 11 2 3 3 0 0 1 0 6zM8 17l-1 4M13 17l-1 4M18 17l-1 4',sure:'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8'};
+$('acts').innerHTML=ACTS.map(a=>'<button data-a="'+a.id+'" class="'+(a.at?'atk':'own')+'">'+(LINE[a.id]?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+LINE[a.id]+'"/></svg>':'<img src="art/i-'+a.id+'.webp" alt="" loading="lazy">')+'<span>'+a.name+'</span></button>').join('')+'<button id="lnew"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.300-5.200M6.500 2.500v5h5"/></svg><span>Заново</span></button>';
+$('acts').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{if(mode&&!paused&&cd<=0&&winner()<0)magic.cast(who,b.dataset.a)});
+$('lnew').onclick=()=>Games.tower.start(ctx);$('lturn').onclick=()=>turn(0);
+const pickWho=w=>{who=w;$('who').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===w))};$('who').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>pickWho(i));
 $('tp').onclick=()=>pause(true);$('tgo').onclick=()=>pause(false);$('tsnd').onclick=()=>{$('snd').click();pause(true)};$('tout').onclick=()=>{pause(false);$('back').click()};
 function ui(){
   if(!mode)return;
   if(B.length>2){const r=rival();if(r>0&&(!B[foe]||!ctx.present(B[foe].id)||B[r].S.h>B[foe].S.h+60))foe=r}
   
-  $('tp').hidden=$('trot').hidden=endShown;
+  $('tp').hidden=endShown;$('trot').hidden=endShown||test;$('lab').hidden=endShown||!test;if(test)Object.assign($('lab').style,{left:ox+'px',width:941*s+'px',height:(PH+low)*s+'px',paddingBottom:8+low*s+'px'});
   Object.assign($('tp').style,{left:ox+470*s-24+'px',top:(top+70)*s-24+'px'});
   {const z=Math.max(52,124*s);Object.assign($('trot').style,{width:z+'px',height:z+'px',left:ox+470*s-z/2+'px',top:(DH-low-211+97)*s-z/2+'px'})}
   $('tpop').style.top=(top+500)*s+'px';
@@ -302,7 +320,7 @@ Games.tower={
   rules:'<p>Блок едет от края до края. Нажмите на экран, и он упадёт строго вниз. Кнопка со стрелкой поворачивает его на четверть оборота.</p><p>Магнит помогает ставить ровно: если середина блока почти над серединой предыдущего, он встанет точно. Это идеальная установка, она даёт 1 ману. За третью идеальную подряд дают 3 маны.</p><p>Каждые пять этажей блок едет быстрее. Следите за балансом: верхние шесть блоков могут съехать и упасть, то, что ниже, уже схватилось.</p><p>Достройте башню до золотой линии на 30 этаже и продержитесь там 3 секунды. Кто сделает это первым, тот победил.</p>',
   preload:()=>load().catch(()=>{}),
   start(c){
-    ctx=c;mode=c.mode;foe=1;paused=endShown=false;T=0;cd=3.2;cdN=0;GY=0;
+    ctx=c;mode=c.mode;test=!!c.test;magic.reset();pickWho(0);foe=1;paused=endShown=false;T=0;cd=3.2;cdN=0;GY=0;
     const me=c.players.find(p=>p.id===c.me)||c.players[0];
     makeOrder(c.seed);if(window.__order)order=window.__order;sent=0;clock=0;
     B=[me,...c.players.filter(p=>p!==me)].map((p,i)=>{const b=Object.assign(mk(),{id:p.id,av:p.av,name:p===me?'Вы':p.name,ord:c.players.indexOf(p),seen:0,last:null});if(!i||mode==='bot')world(b);start(b);return b});
@@ -318,5 +336,5 @@ Games.tower={
   },
   refresh(){if(mode)ui()}
 };
-window.__test?.({get B(){return B},put,KINDS,canDrop,drop,turn,plan,speed,winner,floors,ui,get mode(){return mode}});
+window.__test?.({get B(){return B},put,KINDS,magic,canDrop,drop,turn,plan,speed,winner,floors,ui,get mode(){return mode}});
 }

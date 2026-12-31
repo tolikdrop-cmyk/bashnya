@@ -3,7 +3,7 @@
 {
 const {$,store,tab,esc,face,NM,BG,tone,plural}=Core,MAXP=8,ID=/^[a-z0-9]{10}$/;
 let link=null,joined=false,run=0,ready=false,lost=false,lostT=0,offs=[],join=0,ps=[],known=new Map(),had=new Set();
-let R=null,cur=null,quit=0,rows=null,myState=null,alone=false;const GAME='tower';
+let R=null,cur=null,quit=0,rows=null,myState=null,alone=false,test=false;const GAME='tower';
 const lobbyR=()=>({id:0,game:null,seed:0,pl:[],pts:{}});R=lobbyR();
 let name=(store.get('igr-name')||'').slice(0,14),av=+(store.get('igr-av')??Math.floor(Math.random()*8));if(!(av>=0&&av<8))av=0;
 const SELF='aaaaaaaaaa',BOT={id:'bbbbbbbbbb',name:'Бот'}; // игра против бота: связь не нужна
@@ -43,7 +43,7 @@ function setRound(r){
 function play(){
   let saved=null;try{const s=JSON.parse(tab.get('igr-st'));if(!alone&&s&&s.c===link.code&&s.r===R.id)saved=s.d}catch{}
   const P=people(),pl=R.pl.map(id=>{const p=P.find(q=>q.id===id)||known.get(id)||{name:'Игрок',av:0};return{id,name:p.name,av:p.av}});
-  begin(R.game,{mode:alone?'bot':'net',me:me(),players:pl,seed:R.seed,saved,present,lost:()=>lost,
+  begin(R.game,{mode:alone?'bot':'net',test:alone&&test,me:me(),players:pl,seed:R.seed,saved,present,lost:()=>lost,
     lead:()=>{const a=people().filter(p=>R.pl.includes(p.id)&&p.q!==R.id);return a[0]?.id===me()},
     send(d){if(alone)return;myState=d;tab.set('igr-st',JSON.stringify({c:link?.code,r:R.id,d}));push()},end});
 }
@@ -65,7 +65,7 @@ function back(){ // против бота: на главный экран; с д
 
 /* ---------- Вход и выход ---------- */
 const keep=()=>{name=$('nick').value.slice(0,14);store.set('igr-name',name);store.set('igr-av',av)};
-function enterAlone(){keep();run++;alone=joined=ready=true;lost=false;R=lobbyR();ps=[];quit=0;rows=null;myState=null;note('');launch(GAME)}
+function enterAlone(t){test=t===true;keep();run++;alone=joined=ready=true;lost=false;R=lobbyR();ps=[];quit=0;rows=null;myState=null;note('');launch(GAME)}
 async function enter(){
   keep();
   joined=true;const my=++run;ready=lost=false;R=lobbyR();ps=[];known.clear();had.clear();quit=0;rows=null;myState=null;const code=gameLink.code();
@@ -98,7 +98,7 @@ function ui(){
   $('home').hidden=joined||!!cur;$('lobby').hidden=!joined||!!cur;$('end').hidden=!(cur&&rows);
   $('wave').style.display=Core.mute?'none':'';$('snd').setAttribute('aria-label',Core.mute?'Включить звук':'Выключить звук');
   if(!joined){
-    $('bSolo').hidden=!!gameLink.invited();
+    $('bSolo').hidden=$('bTest').hidden=!!gameLink.invited();
     const inv=gameLink.invited();$('hT').textContent=inv?'Вас ждут в комнате':'Башня';$('enter').textContent=inv?'Войти в комнату':'Создать комнату';
     $('hP').textContent=noteTxt||(inv?'Выберите персонажа, напишите имя и заходите.':'Кто первым достроит до золотой линии? Позовите друзей по ссылке или сыграйте с ботом.');
     $('nick').placeholder=NM[av];$('avs').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i===av));
@@ -125,7 +125,7 @@ $('again').onclick=()=>launch(R.game);
 $('other').onclick=()=>{if(alone||!host())return back();launch(null)};
 $('back').onclick=()=>{if(link)tab.set('igr-quit',link.code+':'+R.id);back()};
 $('snd').onclick=()=>{Core.setMute(!Core.mute);ui()};
-$('bSolo').onclick=enterAlone;
+$('bSolo').onclick=()=>enterAlone();$('bTest').onclick=()=>enterAlone(true);
 addEventListener('hashchange',()=>{if(joined&&gameLink.invited())leave();ui()});
 ui();
 window.__testRoom={get R(){return R},people,host,launch,get ready(){return ready},get rows(){return rows},totals};
