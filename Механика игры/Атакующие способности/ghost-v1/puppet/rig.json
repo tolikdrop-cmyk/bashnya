@@ -1,0 +1,77 @@
+{
+  "width": 896,
+  "height": 1152,
+  "coordinates": "canvas pixels from top left, Y down",
+  "stack": "back to front",
+  "layers": [
+    {
+      "id": "01-tail",
+      "label": "Хвост",
+      "file": "layers/01-tail.png",
+      "pivot": [
+        505,
+        725
+      ],
+      "parent": "04-body"
+    },
+    {
+      "id": "02-far-arm",
+      "label": "Дальняя рука",
+      "file": "layers/02-far-arm.png",
+      "pivot": [
+        645,
+        584
+      ],
+      "parent": "04-body"
+    },
+    {
+      "id": "03-head",
+      "label": "Голова",
+      "file": "layers/03-head.png",
+      "pivot": [
+        563,
+        470
+      ],
+      "parent": "04-body"
+    },
+    {
+      "id": "04-body",
+      "label": "Туловище",
+      "file": "layers/04-body.png",
+      "pivot": [
+        594,
+        534
+      ],
+      "parent": null
+    },
+    {
+      "id": "05-near-arm",
+      "label": "Ближняя рука",
+      "file": "layers/05-near-arm.png",
+      "pivot": [
+        436,
+        627
+      ],
+      "parent": "04-body"
+    }
+  ],
+  "phases": [
+    {
+      "id": "emerge",
+      "label": "Появление из земли"
+    },
+    {
+      "id": "circle",
+      "label": "Кружение между башнями"
+    },
+    {
+      "id": "pull-back",
+      "label": "Отдаление от башни"
+    },
+    {
+      "id": "dash",
+      "label": "Рывок в верхние блоки",
+      "occlusion": "Hide each part as it crosses the tower wall. Hide all layers after entry."
+    }
+  ]
+}
